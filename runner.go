@@ -265,6 +265,23 @@ func (runner *OpenCLRunner) SetKernelArgs(kernelName string, args []KernelParam)
 	return nil
 }
 
+// KernelWorkGroupSize returns the largest work group the device can run the
+// kernel with. It may be smaller than the Max_work_group_size of the device,
+// RunKernel fails with a larger local work size.
+func (runner *OpenCLRunner) KernelWorkGroupSize(kernelName string) (uint64, error) {
+	kernel, ok := runner.Kernels[kernelName]
+	if !ok {
+		return 0, fmt.Errorf("unknown kernel: %s", kernelName)
+	}
+	var size C.size_t
+	err := C.clGetKernelWorkGroupInfo(kernel, runner.Device.Device_id, C.CL_KERNEL_WORK_GROUP_SIZE,
+		C.size_t(unsafe.Sizeof(size)), unsafe.Pointer(&size), nil)
+	if err != C.CL_SUCCESS {
+		return 0, fmt.Errorf("clGetKernelWorkGroupInfo Err: %v", err)
+	}
+	return uint64(size), nil
+}
+
 // RunKernel runs an OpenCL kernel with the specified work dimensions, work sizes, and arguments.
 func (runner *OpenCLRunner) RunKernel(kernelName string, work_dim int,
 	global_work_offset []uint64, global_work_size []uint64, local_work_size []uint64, args []KernelParam, wait bool) error {
